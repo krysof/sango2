@@ -1,4 +1,13 @@
 (()=>{'use strict';
+/* iOS Safari can still treat two quick taps outside the canvas as a page
+   zoom gesture even with a locked viewport.  Disable only browser gestures;
+   the game continues to consume Pointer Events on its own controls. */
+const stopGesture=e=>e.preventDefault();
+document.addEventListener('dblclick',stopGesture,{passive:false});
+for(const type of ['gesturestart','gesturechange','gestureend'])
+  document.addEventListener(type,stopGesture,{passive:false});
+let lastTouchEnd=0;
+document.addEventListener('touchend',e=>{const now=performance.now();if(now-lastTouchEnd<350)e.preventDefault();lastTouchEnd=now},{passive:false});
 const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=false;
 const names=['guan','zhang_fei','zhao_yun','ma_chao','huang_zhong','xu_huang','xiahou_yuan','xiahou_dun','xu_chu','dian_wei','lu_bu','zhang_liao','gan_ning','taishi_ci','huang_gai','sun_ce'];
 const projectiles={0:[144,64],1:[72,64],2:[56,48],3:[64,16],4:[104,56],8:[96,72],10:[48,72],11:[48,72],12:[104,32],15:[64,32]};
