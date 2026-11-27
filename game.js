@@ -1,14 +1,4 @@
 (()=>{'use strict';
-/* Keep the full-screen game surface at a fixed scale.  iOS Safari may still
-   interpret a rapid second tap (or a two-finger gesture) as page zoom even
-   with user-scalable=no and touch-action:none, so cancel the browser gesture
-   events themselves.  Controls use Pointer Events and remain unaffected. */
-const stopPageGesture=e=>{if(e.cancelable)e.preventDefault()};
-const gestureOptions={capture:true,passive:false};
-document.addEventListener('dblclick',stopPageGesture,gestureOptions);
-for(const type of ['touchstart','touchmove','touchend','touchcancel',
-                   'gesturestart','gesturechange','gestureend'])
-  document.addEventListener(type,stopPageGesture,gestureOptions);
 const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d',{alpha:false});ctx.imageSmoothingEnabled=false;
 const names=['guan','zhang_fei','zhao_yun','ma_chao','huang_zhong','xu_huang','xiahou_yuan','xiahou_dun','xu_chu','dian_wei','lu_bu','zhang_liao','gan_ning','taishi_ci','huang_gai','sun_ce'];
 const projectiles={0:[144,64],1:[72,64],2:[56,48],3:[64,16],4:[104,56],8:[96,72],10:[48,72],11:[48,72],12:[104,32],15:[64,32]};
