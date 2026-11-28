@@ -22,7 +22,7 @@ const START_PANDA_FADE_IN=258,START_PANDA_HOLD=298,START_PANDA_FADE_OUT=654;
 const START_TITLE_FADE_IN=694,START_TITLE_READY=734;
 const SCENE_STARTUP=0,SCENE_TITLE=1,SCENE_TITLE_FADE=2,SCENE_MENU=3,SCENE_SELECTION=4,SCENE_BATTLE=5;
 let scene=SCENE_STARTUP,sceneFrame=0,menuDisplayed=5;
-let p1=0,p2=1,keys=0,lastKeys=0,touch=0,last=0,acc=0,presentationAcc=0;
+let p1=0,p2=0,keys=0,lastKeys=0,touch=0,last=0,acc=0,presentationAcc=0;
 const bit={ArrowRight:1,ArrowLeft:2,ArrowDown:4,ArrowUp:8,KeyZ:16,KeyX:32,Enter:64,Space:64,KeyA:16,KeyS:32};
 addEventListener('keydown',event=>{if(bit[event.code]){keys|=bit[event.code];event.preventDefault();}});
 addEventListener('keyup',event=>{if(bit[event.code]){keys&=~bit[event.code];event.preventDefault();}});
@@ -56,7 +56,18 @@ function menuStep(){
   }
 }
 function drawMenu(){menuStep();ctx.drawImage(image(`main_menu_${menuDisplayed}.png`),0,0);}
-function selection(){if(pressed(2))p1=(p1+15)&15;if(pressed(1))p1=(p1+1)&15;if(pressed(4))p1=(p1+8)&15;if(pressed(8))p1=(p1+8)&15;if(p2===p1)p2=(p1+1)&15;if(pressed(16)||pressed(32)||pressed(64)){Module._sango_web_start(p1,p2,1);scene=SCENE_BATTLE;sceneFrame=0;acc=0;}}
+function selection(){
+  /* A336 changes only the active 1P choice.  The inactive right portrait is
+     the fixed `other_choice` argument; it must not follow 1P around. */
+  if(pressed(2))p1=(p1+15)&15;
+  if(pressed(1))p1=(p1+1)&15;
+  if(pressed(4)||pressed(8))p1^=8;
+  if(pressed(16)||pressed(32)||pressed(64)){
+    p2=Module._sango_web_first_opponent(p1);
+    Module._sango_web_start(p1,p2,1);
+    scene=SCENE_BATTLE;sceneFrame=0;acc=0;
+  }
+}
 function drawSelection(){drawBlack();ctx.drawImage(image('roster_top.png'),0,0);ctx.drawImage(image(`select_left_${String(p1).padStart(2,'0')}.png`),0,56);ctx.drawImage(image(`select_right_${String(p2).padStart(2,'0')}.png`),80,64);}
 function fval(player,field){return Module._sango_web_fighter_value(player,field);}
 function pval(player,field){return Module._sango_web_projectile_value(player,field);}
@@ -65,5 +76,5 @@ function drawProjectile(player){if(!pval(player,0))return;const id=fval(player,7
 function drawHud(){ctx.drawImage(image(`hud_template_${String(p2).padStart(2,'0')}.png`),0,0);ctx.drawImage(image('hud_portraits_p1.png'),p1*40,0,40,40,0,0,40,40);ctx.drawImage(image('hud_portraits_p2.png'),p2*40,0,40,40,280,0,40,40);const hp1=Math.max(0,Math.min(100,fval(0,4))),hp2=Math.max(0,Math.min(100,fval(1,4))),pw1=Math.max(0,Math.min(100,fval(0,8))),pw2=Math.max(0,Math.min(100,fval(1,8)));ctx.fillStyle='#202060';ctx.fillRect(40,8,100,8);ctx.fillRect(180,8,100,8);ctx.fillStyle='#f5d638';ctx.fillRect(140-hp1,8,hp1,8);ctx.fillRect(180,8,hp2,8);ctx.fillStyle='#183868';ctx.fillRect(40,20,100,6);ctx.fillRect(180,20,100,6);ctx.fillStyle='#43c55b';ctx.fillRect(140-pw1,20,pw1,6);ctx.fillRect(180,20,pw2,6);}
 function drawBattle(){drawBlack();ctx.drawImage(image(`arena_${String(p2).padStart(2,'0')}.png`),-Module._sango_web_camera(),40);drawFighter(0);drawFighter(1);drawProjectile(0);drawProjectile(1);drawHud();}
 function frame(time){const now=keys|touch,elapsed=Math.min(100,time-last);presentationAcc+=elapsed;while(presentationAcc>=1000/59.922){sceneFrame++;presentationAcc-=1000/59.922;}if(scene===SCENE_STARTUP)drawStartup();else if(scene===SCENE_TITLE)drawTitle(now);else if(scene===SCENE_TITLE_FADE)drawTitleFade();else if(scene===SCENE_MENU)drawMenu();else if(scene===SCENE_SELECTION){selection();drawSelection();}else{acc+=elapsed;const step=1000/26.482;while(acc>=step){Module._sango_web_tick(now,0);acc-=step;}drawBattle();}lastKeys=now;last=time;requestAnimationFrame(frame);}
-window.Sango={boot:async()=>{await loadAll();last=performance.now();requestAnimationFrame(frame);},scene:()=>scene,menuDisplayed:()=>menuDisplayed};
+window.Sango={boot:async()=>{await loadAll();last=performance.now();requestAnimationFrame(frame);},scene:()=>scene,menuDisplayed:()=>menuDisplayed,selection:()=>[p1,p2]};
 })();
