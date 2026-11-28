@@ -50,9 +50,10 @@ function menuStep(){
   else if(pressed(2|8))menuDisplayed=menuDisplayed===0?5:menuDisplayed-1;
   if(pressed(16|32)){
     const logical=5-menuDisplayed;
-    /* Only arcade is connected to the recovered web combat loop. Other DOS
-       columns remain visible and are not redirected into invented behavior. */
-    if(logical===0){Module._sango_web_selection_begin(0,0,0);p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
+    /* Logical mode 1 is DOS 0353 elimination. Strategy (0), two-player (2),
+       load (3), setup and exit stay visible but are not redirected into a
+       different web-only game mode. */
+    if(logical===1){Module._sango_web_selection_begin(0,0,0);p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
   }
 }
 function drawMenu(){menuStep();ctx.drawImage(image(`main_menu_${menuDisplayed}.png`),0,0);}
