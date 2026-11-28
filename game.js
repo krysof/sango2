@@ -20,14 +20,14 @@ function loadAll(){
 const START_SFT_HOLD=40,START_SFT_FADE_OUT=218;
 const START_PANDA_FADE_IN=258,START_PANDA_HOLD=298,START_PANDA_FADE_OUT=654;
 const START_TITLE_FADE_IN=694,START_TITLE_READY=734;
-const SCENE_STARTUP=0,SCENE_TITLE=1,SCENE_TITLE_FADE=2,SCENE_MENU=3,SCENE_SELECTION=4,SCENE_BATTLE=5;
-let scene=SCENE_STARTUP,sceneFrame=0,menuDisplayed=5;
-let p1=0,p2=0,keys=0,lastKeys=0,touch=0,last=0,acc=0,presentationAcc=0;
-const bit={ArrowRight:1,ArrowLeft:2,ArrowDown:4,ArrowUp:8,KeyZ:16,KeyX:32,Enter:64,Space:64,KeyA:16,KeyS:32};
-addEventListener('keydown',event=>{if(bit[event.code]){keys|=bit[event.code];event.preventDefault();}});
-addEventListener('keyup',event=>{if(bit[event.code]){keys&=~bit[event.code];event.preventDefault();}});
+const SCENE_STARTUP=0,SCENE_TITLE=1,SCENE_TITLE_FADE=2,SCENE_MENU=3,SCENE_SELECTION=4,SCENE_BATTLE=5,SCENE_BATTLE_FADE=6;
+let scene=SCENE_STARTUP,sceneFrame=0,menuDisplayed=5,logicalMode=0;
+let p1=0,p2=0,keys1=0,keys2=0,lastKeys1=0,lastKeys2=0,touch=0,last=0,acc=0,presentationAcc=0;
+const bit1={ArrowRight:1,ArrowLeft:2,ArrowDown:4,ArrowUp:8,KeyZ:16,KeyX:32,Enter:64};
+const bit2={KeyD:1,KeyA:2,KeyS:4,KeyW:8,KeyN:16,KeyM:32,ShiftLeft:64};
+addEventListener('keydown',event=>{if(bit1[event.code]){keys1|=bit1[event.code];event.preventDefault();}else if(bit2[event.code]){keys2|=bit2[event.code];event.preventDefault();}});
+addEventListener('keyup',event=>{if(bit1[event.code]){keys1&=~bit1[event.code];event.preventDefault();}else if(bit2[event.code]){keys2&=~bit2[event.code];event.preventDefault();}});
 document.querySelectorAll('.key').forEach(element=>{const value=+element.dataset.bit;const on=event=>{touch|=value;event.preventDefault();},off=event=>{touch&=~value;event.preventDefault();};element.addEventListener('pointerdown',on);element.addEventListener('pointerup',off);element.addEventListener('pointercancel',off);element.addEventListener('pointerleave',off);});
-function pressed(mask){return ((keys|touch)&mask)&&!(lastKeys&mask);}
 function drawBlack(){ctx.fillStyle='#000';ctx.fillRect(0,0,320,224);}
 function drawFade(path,alpha){drawBlack();ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.drawImage(image(path),0,0);ctx.restore();}
 
@@ -45,15 +45,17 @@ function drawTitle(now){ctx.drawImage(image('title_screen.png'),0,0);if(now!==0)
 function drawTitleFade(){drawFade('title_screen.png',(39-sceneFrame)/40);if(sceneFrame>=39){scene=SCENE_MENU;sceneFrame=0;menuDisplayed=5;}}
 
 function menuStep(){
-  /* Exact A64E masks: right/down increments, left/up decrements. */
-  if(pressed(1|4))menuDisplayed=menuDisplayed===5?0:menuDisplayed+1;
-  else if(pressed(2|8))menuDisplayed=menuDisplayed===0?5:menuDisplayed-1;
-  if(pressed(16|32)){
+  /* A64E consumes P1 when nonzero and otherwise P2, then applies its exact
+     direction and confirmation masks. */
+  const edge1=(keys1|touch)&~lastKeys1,edge2=keys2&~lastKeys2;
+  const edge=edge1!==0?edge1:edge2;
+  if(edge&(1|4))menuDisplayed=menuDisplayed===5?0:menuDisplayed+1;
+  else if(edge&(2|8))menuDisplayed=menuDisplayed===0?5:menuDisplayed-1;
+  if(edge&(16|32)){
     const logical=5-menuDisplayed;
-    /* Logical mode 1 is DOS 0353 elimination. Strategy (0), two-player (2),
-       load (3), setup and exit stay visible but are not redirected into a
-       different web-only game mode. */
-    if(logical===1){Module._sango_web_selection_begin(0,0,0);p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
+    /* 0353 has automatic P2; 0447 keeps both original controller slots live.
+       Other incomplete modes remain visible and are never redirected. */
+    if(logical===1||logical===2){logicalMode=logical;Module._sango_web_selection_begin(0,0,0,logical===1?2:0);p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
   }
 }
 function drawMenu(){menuStep();ctx.drawImage(image(`main_menu_${menuDisplayed}.png`),0,0);}
@@ -61,12 +63,12 @@ function selection(){
   /* A099/A1FA/A336 now run in the C99 reconstruction.  Arcade mode really
      displays both sides together, but only P1 is human-controlled: 4854h
      enables the recovered automatic P2 route and confirmation sequence. */
-  const edge=(keys|touch)&~lastKeys;
-  const done=Module._sango_web_selection_tick(edge);
+  const edge1=(keys1|touch)&~lastKeys1,edge2=keys2&~lastKeys2;
+  const done=Module._sango_web_selection_tick(edge1,edge2);
   p1=Module._sango_web_selection_value(0);
   p2=Module._sango_web_selection_value(1);
   if(done){
-    Module._sango_web_start(p1,p2,1);
+    Module._sango_web_start(p1,p2,logicalMode===1?1:0);
     scene=SCENE_BATTLE;sceneFrame=0;acc=0;
   }
 }
@@ -77,6 +79,7 @@ function drawFighter(player){const id=fval(player,7),frame=fval(player,5),width=
 function drawProjectile(player){if(!pval(player,0))return;const id=fval(player,7),dimensions=projectiles[id];if(!dimensions)return;const [cellWidth,cellHeight]=dimensions,frame=pval(player,5),width=pval(player,3),height=pval(player,4),x=pval(player,1)-Module._sango_web_camera()-(cellWidth-width)/2,y=pval(player,2)-(cellHeight-height)/2,sheet=image(`special_projectile_${id}.png`),flip=!pval(player,6);ctx.save();if(flip){ctx.translate(x+cellWidth,0);ctx.scale(-1,1);ctx.drawImage(sheet,frame*cellWidth,0,cellWidth,cellHeight,0,y,cellWidth,cellHeight);}else ctx.drawImage(sheet,frame*cellWidth,0,cellWidth,cellHeight,x,y,cellWidth,cellHeight);ctx.restore();}
 function drawHud(){ctx.drawImage(image(`hud_template_${String(p2).padStart(2,'0')}.png`),0,0);ctx.drawImage(image('hud_portraits_p1.png'),p1*40,0,40,40,0,0,40,40);ctx.drawImage(image('hud_portraits_p2.png'),p2*40,0,40,40,280,0,40,40);const hp1=Math.max(0,Math.min(100,fval(0,4))),hp2=Math.max(0,Math.min(100,fval(1,4))),pw1=Math.max(0,Math.min(100,fval(0,8))),pw2=Math.max(0,Math.min(100,fval(1,8)));ctx.fillStyle='#202060';ctx.fillRect(40,8,100,8);ctx.fillRect(180,8,100,8);ctx.fillStyle='#f5d638';ctx.fillRect(140-hp1,8,hp1,8);ctx.fillRect(180,8,hp2,8);ctx.fillStyle='#183868';ctx.fillRect(40,20,100,6);ctx.fillRect(180,20,100,6);ctx.fillStyle='#43c55b';ctx.fillRect(140-pw1,20,pw1,6);ctx.fillRect(180,20,pw2,6);}
 function drawBattle(){drawBlack();ctx.drawImage(image(`arena_${String(p2).padStart(2,'0')}.png`),-Module._sango_web_camera(),40);drawFighter(0);drawFighter(1);drawProjectile(0);drawProjectile(1);drawHud();}
-function frame(time){const now=keys|touch,elapsed=Math.min(100,time-last);presentationAcc+=elapsed;while(presentationAcc>=1000/59.922){sceneFrame++;presentationAcc-=1000/59.922;}if(scene===SCENE_STARTUP)drawStartup();else if(scene===SCENE_TITLE)drawTitle(now);else if(scene===SCENE_TITLE_FADE)drawTitleFade();else if(scene===SCENE_MENU)drawMenu();else if(scene===SCENE_SELECTION){selection();drawSelection();}else{acc+=elapsed;const step=1000/26.482;while(acc>=step){Module._sango_web_tick(now,0);acc-=step;}drawBattle();}lastKeys=now;last=time;requestAnimationFrame(frame);}
+function drawBattleFade(){drawBattle();ctx.fillStyle=`rgba(0,0,0,${Math.min(1,(sceneFrame+1)/40)})`;ctx.fillRect(0,0,320,224);if(sceneFrame>=39){scene=SCENE_MENU;sceneFrame=0;menuDisplayed=5;logicalMode=0;}}
+function frame(time){const now1=keys1|touch,now2=keys2,elapsed=Math.min(100,time-last);presentationAcc+=elapsed;while(presentationAcc>=1000/59.922){sceneFrame++;presentationAcc-=1000/59.922;}if(scene===SCENE_STARTUP)drawStartup();else if(scene===SCENE_TITLE)drawTitle(now1|now2);else if(scene===SCENE_TITLE_FADE)drawTitleFade();else if(scene===SCENE_MENU)drawMenu();else if(scene===SCENE_SELECTION){selection();drawSelection();}else if(scene===SCENE_BATTLE_FADE)drawBattleFade();else{acc+=elapsed;const step=1000/26.482;while(acc>=step){Module._sango_web_tick(now1,now2);acc-=step;}drawBattle();if(logicalMode===2&&Module._sango_web_mode()===3){scene=SCENE_BATTLE_FADE;sceneFrame=0;}}lastKeys1=now1;lastKeys2=now2;last=time;requestAnimationFrame(frame);}
 window.Sango={boot:async()=>{await loadAll();last=performance.now();requestAnimationFrame(frame);},scene:()=>scene,menuDisplayed:()=>menuDisplayed,selection:()=>[p1,p2]};
 })();
