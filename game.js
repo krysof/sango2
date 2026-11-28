@@ -12,9 +12,9 @@ const images=new Map();
 let arenaPaletteData=null;
 function image(path){if(images.has(path))return images.get(path);const result=new Image();result.src='assets/'+path;images.set(path,result);return result;}
 function loadAll(){
-  const assets=['sft_screen.png','panda_screen.png','title_screen.png','roster_top.png','round_result.png','hud_portraits_p1.png','hud_portraits_p2.png'];
+  const assets=['sft_screen.png','panda_screen.png','title_screen.png','roster_top.png','round_result.png','hud_portraits_p1.png','hud_portraits_p2.png','combat_impact_indices.png'];
   for(let i=0;i<6;i++)assets.push(`main_menu_${i}.png`);
-  for(let i=0;i<16;i++)assets.push(`arena_${String(i).padStart(2,'0')}.png`,`fighter_${names[i]}.png`,`hud_template_${String(i).padStart(2,'0')}.png`,`hud_dynamic_${String(i).padStart(2,'0')}.png`,`select_left_${String(i).padStart(2,'0')}.png`,`select_right_${String(i).padStart(2,'0')}.png`,`combat_impact_${String(i).padStart(2,'0')}.png`);
+  for(let i=0;i<16;i++)assets.push(`arena_${String(i).padStart(2,'0')}.png`,`fighter_${names[i]}.png`,`hud_template_${String(i).padStart(2,'0')}.png`,`hud_dynamic_${String(i).padStart(2,'0')}.png`,`select_left_${String(i).padStart(2,'0')}.png`,`select_right_${String(i).padStart(2,'0')}.png`);
   for(const key of Object.keys(projectiles))assets.push(`special_projectile_${key}.png`);
   const loads=assets.map(path=>new Promise(resolve=>{const asset=image(path);asset.onload=asset.onerror=resolve;}));
   loads.push(fetch('assets/arena_palette.json').then(response=>response.json()).then(data=>{arenaPaletteData=data;}));
@@ -85,7 +85,10 @@ function pval(player,field){return Module._sango_web_projectile_value(player,fie
 function ival(index,field){return Module._sango_web_impact_value(index,field);}
 function drawFighter(player){const id=fval(player,7),frame=fval(player,5),width=fval(player,2),height=fval(player,3),left=fval(player,0)-Module._sango_web_camera(),top=fval(player,1),orientation=fval(player,11),flipX=(orientation&1)!==0,flipY=(orientation&2)!==0,sheet=image(`fighter_${names[id]}.png`),x=left-(208-width)/2,y=top-(flipY?0:136-height);ctx.save();ctx.translate(x+(flipX?208:0),y+(flipY?136:0));ctx.scale(flipX?-1:1,flipY?-1:1);ctx.drawImage(sheet,frame*208,0,208,136,0,0,208,136);ctx.restore();}
 function drawProjectile(player){if(!pval(player,0))return;const id=fval(player,7),dimensions=projectiles[id];if(!dimensions)return;const [cellWidth,cellHeight]=dimensions,frame=pval(player,5),width=pval(player,3),height=pval(player,4),orientation=pval(player,7),flipX=(orientation&1)!==0,flipY=(orientation&2)!==0,x=pval(player,1)-Module._sango_web_camera()-(cellWidth-width)/2,y=pval(player,2)-(cellHeight-height)/2,sheet=image(`special_projectile_${id}.png`);ctx.save();ctx.translate(x+(flipX?cellWidth:0),y+(flipY?cellHeight:0));ctx.scale(flipX?-1:1,flipY?-1:1);ctx.drawImage(sheet,frame*cellWidth,0,cellWidth,cellHeight,0,0,cellWidth,cellHeight);ctx.restore();}
-function drawImpacts(){const sheet=image(`combat_impact_${String(p2).padStart(2,'0')}.png`);for(let index=0;index<8;index++){if(!ival(index,0))continue;const frame=ival(index,4)*3+ival(index,3),x=ival(index,1)-Module._sango_web_camera(),y=ival(index,2);ctx.drawImage(sheet,frame*20,0,20,20,x,y,20,20);}}
+const impactCanvas=document.createElement('canvas');impactCanvas.width=20;impactCanvas.height=20;
+const impactCtx=impactCanvas.getContext('2d');let impactIndices=null;
+function loadImpactIndices(){const scratch=document.createElement('canvas'),source=image('combat_impact_indices.png');scratch.width=180;scratch.height=20;const sourceCtx=scratch.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(source,0,0);const rgba=sourceCtx.getImageData(0,0,180,20).data;impactIndices=new Uint8Array(180*20);for(let at=0;at<impactIndices.length;at++)impactIndices[at]=rgba[at*4];}
+function drawImpacts(){if(!impactIndices)loadImpactIndices();for(let index=0;index<8;index++){if(!ival(index,0))continue;const frame=ival(index,4)*3+ival(index,3),pixels=impactCtx.createImageData(20,20),data=pixels.data;for(let y=0;y<20;y++)for(let x=0;x<20;x++){const source=impactIndices[y*180+frame*20+x];if(source!==0){const colour=arenaState.source[source],at=(y*20+x)*4;data[at]=colour>>>16;data[at+1]=(colour>>>8)&255;data[at+2]=colour&255;data[at+3]=255;}}impactCtx.putImageData(pixels,0,0);ctx.drawImage(impactCanvas,ival(index,1)-Module._sango_web_camera(),ival(index,2));}}
 const arenaCanvas=document.createElement('canvas');arenaCanvas.width=512;arenaCanvas.height=152;
 const arenaCtx=arenaCanvas.getContext('2d',{alpha:false,willReadFrequently:true});arenaCtx.imageSmoothingEnabled=false;
 const arenaTimers=new Uint16Array(6);let arenaState=null,arenaIndices=null;
