@@ -10,14 +10,17 @@ const roundResultWidths=[85,86,85,88,86,89,115,114,88,86,82,85,87,116,86,86,114,
 const roundResultHeights=[28,27,27,27,27,27,28,27,28,28,27,27,29,27,27,28,26,24];
 const images=new Map();
 let arenaPaletteData=null;
+let selectionPaletteData=null,selectionRecordData=null;
 function image(path){if(images.has(path))return images.get(path);const result=new Image();result.src='assets/'+path;images.set(path,result);return result;}
 function loadAll(){
-  const assets=['sft_screen.png','panda_screen.png','title_screen.png','roster_top.png','round_result.png','hud_overlay_indices.png','hud_dynamic_indices.png','hud_portraits_p1_indices.png','hud_portraits_p2_indices.png','combat_impact_indices.png','combat_state_effect_indices.png','combat_actor_effect_indices.png','combat_actor_overlay_indices.png'];
+  const assets=['sft_screen.png','panda_screen.png','title_screen.png','selection_background_indices.png','selection_portraits_normal_indices.png','selection_portraits_alternate_indices.png','selection_cursor_indices.png','selection_marker_indices.png','round_result.png','hud_overlay_indices.png','hud_dynamic_indices.png','hud_portraits_p1_indices.png','hud_portraits_p2_indices.png','combat_impact_indices.png','combat_state_effect_indices.png','combat_actor_effect_indices.png','combat_actor_overlay_indices.png'];
   for(let i=0;i<6;i++)assets.push(`main_menu_${i}.png`);
-  for(let i=0;i<16;i++)assets.push(`arena_full_indices_${String(i).padStart(2,'0')}.png`,`fighter_${names[i]}_indices.png`,`select_left_${String(i).padStart(2,'0')}.png`,`select_right_${String(i).padStart(2,'0')}.png`);
+  for(let i=0;i<16;i++)assets.push(`arena_full_indices_${String(i).padStart(2,'0')}.png`,`fighter_${names[i]}_indices.png`);
   for(const key of Object.keys(projectiles))assets.push(`special_projectile_${key}_indices.png`);
   const loads=assets.map(path=>new Promise(resolve=>{const asset=image(path);asset.onload=asset.onerror=resolve;}));
   loads.push(fetch('assets/arena_palette.json').then(response=>response.json()).then(data=>{arenaPaletteData=data;}));
+  loads.push(fetch('assets/selection_palette.json').then(response=>response.json()).then(data=>{selectionPaletteData=data;}));
+  loads.push(fetch('assets/selection_records.json').then(response=>response.json()).then(data=>{selectionRecordData=data;}));
   return Promise.all(loads);
 }
 
@@ -79,7 +82,18 @@ function selection(){
     scene=SCENE_BATTLE;sceneFrame=0;acc=0;
   }
 }
-function drawSelection(){drawBlack();ctx.drawImage(image('roster_top.png'),0,0);ctx.drawImage(image(`select_left_${String(p1).padStart(2,'0')}.png`),0,56);ctx.drawImage(image(`select_right_${String(p2).padStart(2,'0')}.png`),80,64);}
+const selectionCanvas=document.createElement('canvas');selectionCanvas.width=320;selectionCanvas.height=200;
+const selectionCtx=selectionCanvas.getContext('2d',{alpha:false});let selectionKey='';
+function selectionOverlay(destination,source,sourceWidth,sx,sy,width,height,dx,dy,flip){for(let y=0;y<height;y++)for(let x=0;x<width;x++){const value=source[(sy+y)*sourceWidth+sx+x];if(value===0)continue;const targetX=dx+(flip?width-1-x:x),targetY=dy+y;if(targetX>=0&&targetX<320&&targetY>=0&&targetY<200)destination[targetY*320+targetX]=value;}}
+function rebuildSelection(){
+  const descriptor1=Module._sango_web_selection_state(0),descriptor2=Module._sango_web_selection_state(1),active=Module._sango_web_selection_state(2),ready=Module._sango_web_selection_state(3),mode=Module._sango_web_selection_state(4),tick=Module._sango_web_selection_state(5),descriptors=[descriptor1,descriptor2];
+  const background=sourceIndexAtlas('selection_background_indices.png',320,200),normal=sourceIndexAtlas('selection_portraits_normal_indices.png',3712,130),alternate=sourceIndexAtlas('selection_portraits_alternate_indices.png',3712,130),cursors=sourceIndexAtlas('selection_cursor_indices.png',2304,40),markers=sourceIndexAtlas('selection_marker_indices.png',66,36),buffer=new Uint8Array(background),order=active!==0?[0,1]:[1,0];
+  for(const side of order){const descriptor=descriptors[side],choice=descriptor&15,[width,height]=selectionRecordData.portrait_sizes[choice],source=(descriptor&0x8000)!==0?alternate:normal;selectionOverlay(buffer,source,3712,choice*232,0,width,height,side===0?0:320-width,200-height,side!==0);}
+  for(let side=0;side<2;side++){const choice=descriptors[side]&15,[width,height]=selectionRecordData.cursor_sizes[choice];selectionOverlay(buffer,cursors,2304,choice*144,0,width,height,Math.floor((160-width)/2)+side*160,195-height,false);}
+  for(let side=0;side<2;side++){const committed=(ready&(1<<side))!==0,live=(mode&(1<<side))!==0;if(!committed&&!(live&&(tick&1)!==0))continue;const choice=descriptors[side]&15,[width,height]=selectionRecordData.marker_sizes[side],x=(choice&7)*34+24,y=(side===0?0:3)+((choice&8)!==0?34:0);selectionOverlay(buffer,markers,66,side*33,0,width,height,x,y,false);}
+  const pixels=selectionCtx.createImageData(320,200),rgba=pixels.data,palette=selectionPaletteData.dac;for(let at=0;at<buffer.length;at++){const colour=palette[buffer[at]],out=at*4;rgba[out]=colour>>>16;rgba[out+1]=(colour>>>8)&255;rgba[out+2]=colour&255;rgba[out+3]=255;}selectionCtx.putImageData(pixels,0,0);
+}
+function drawSelection(){const key=[Module._sango_web_selection_state(0),Module._sango_web_selection_state(1),Module._sango_web_selection_state(2),Module._sango_web_selection_state(3),Module._sango_web_selection_state(4),Module._sango_web_selection_state(5)&1].join(',');if(key!==selectionKey){rebuildSelection();selectionKey=key;}drawBlack();ctx.drawImage(selectionCanvas,0,0);}
 function fval(player,field){return Module._sango_web_fighter_value(player,field);}
 function pval(player,field){return Module._sango_web_projectile_value(player,field);}
 function ival(index,field){return Module._sango_web_impact_value(index,field);}
