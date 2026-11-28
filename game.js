@@ -52,18 +52,19 @@ function menuStep(){
     const logical=5-menuDisplayed;
     /* Only arcade is connected to the recovered web combat loop. Other DOS
        columns remain visible and are not redirected into invented behavior. */
-    if(logical===0){scene=SCENE_SELECTION;sceneFrame=0;}
+    if(logical===0){Module._sango_web_selection_begin(0,0,0);p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
   }
 }
 function drawMenu(){menuStep();ctx.drawImage(image(`main_menu_${menuDisplayed}.png`),0,0);}
 function selection(){
-  /* A336 changes only the active 1P choice.  The inactive right portrait is
-     the fixed `other_choice` argument; it must not follow 1P around. */
-  if(pressed(2))p1=(p1+15)&15;
-  if(pressed(1))p1=(p1+1)&15;
-  if(pressed(4)||pressed(8))p1^=8;
-  if(pressed(16)||pressed(32)||pressed(64)){
-    p2=Module._sango_web_first_opponent(p1);
+  /* A099/A1FA/A336 now run in the C99 reconstruction.  Arcade mode really
+     displays both sides together, but only P1 is human-controlled: 4854h
+     enables the recovered automatic P2 route and confirmation sequence. */
+  const edge=(keys|touch)&~lastKeys;
+  const done=Module._sango_web_selection_tick(edge);
+  p1=Module._sango_web_selection_value(0);
+  p2=Module._sango_web_selection_value(1);
+  if(done){
     Module._sango_web_start(p1,p2,1);
     scene=SCENE_BATTLE;sceneFrame=0;acc=0;
   }
