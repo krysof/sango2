@@ -10,90 +10,124 @@ const roundResultWidths=[85,86,85,88,86,89,115,114,88,86,82,85,87,116,86,86,114,
 const roundResultHeights=[28,27,27,27,27,27,28,27,28,28,27,27,29,27,27,28,26,24];
 const images=new Map();
 let arenaPaletteData=null;
-let selectionPaletteData=null,selectionRecordData=null;
+let dynamicBackgroundData=null;
+let titleIntroData=null;
+const dynamicBackgroundPacks=[];
+let selectionPaletteData=null,selectionRecordData=null,menuPaletteData=null,staticPaletteData=null;
 function image(path){if(images.has(path))return images.get(path);const result=new Image();result.src='assets/'+path;images.set(path,result);return result;}
 function loadAll(){
-  const assets=['sft_screen.png','panda_screen.png','title_screen.png','selection_background_indices.png','selection_portraits_normal_indices.png','selection_portraits_alternate_indices.png','selection_cursor_indices.png','selection_marker_indices.png','round_result.png','hud_overlay_indices.png','hud_dynamic_indices.png','hud_portraits_p1_indices.png','hud_portraits_p2_indices.png','combat_impact_indices.png','combat_state_effect_indices.png','combat_actor_effect_indices.png','combat_actor_overlay_indices.png'];
-  for(let i=0;i<6;i++)assets.push(`main_menu_${i}.png`);
+  const assets=['wasm_sft_screen_indices.png','wasm_panda_screen_indices.png','wasm_title_screen_indices.png','title_intro_frames_wasm_indices.png','title_intro_glyphs_wasm_indices.png','selection_background_indices.png','selection_portraits_normal_indices.png','selection_portraits_alternate_indices.png','selection_cursor_indices.png','selection_marker_indices.png','selection_confirm_indices.png','round_result.png','hud_overlay_indices.png','hud_dynamic_indices.png','hud_portraits_p1_indices.png','hud_portraits_p2_indices.png','combat_impact_indices.png','combat_state_effect_indices.png','combat_actor_effect_indices.png','combat_actor_overlay_indices.png'];
+  for(let i=0;i<6;i++)assets.push(`wasm_main_menu_${i}_indices.png`);
   for(let i=0;i<16;i++)assets.push(`arena_full_indices_${String(i).padStart(2,'0')}.png`,`fighter_${names[i]}_indices.png`);
   for(const key of Object.keys(projectiles))assets.push(`special_projectile_${key}_indices.png`);
   const loads=assets.map(path=>new Promise(resolve=>{const asset=image(path);asset.onload=asset.onerror=resolve;}));
   loads.push(fetch('assets/arena_palette.json').then(response=>response.json()).then(data=>{arenaPaletteData=data;}));
+  loads.push(fetch('assets/dynamic_backgrounds.json').then(response=>response.json()).then(data=>{dynamicBackgroundData=data;}));
+  for(let i=0;i<16;i++)loads.push(fetch(`assets/dynamic_background_${String(i).padStart(2,'0')}.bin`).then(response=>response.arrayBuffer()).then(data=>{dynamicBackgroundPacks[i]=data;}));
   loads.push(fetch('assets/selection_palette.json').then(response=>response.json()).then(data=>{selectionPaletteData=data;}));
+  loads.push(fetch('assets/wasm_main_menu_palette.json').then(response=>response.json()).then(data=>{menuPaletteData=data;}));
+  loads.push(fetch('assets/wasm_static_palettes.json').then(response=>response.json()).then(data=>{staticPaletteData=data;}));
   loads.push(fetch('assets/selection_records.json').then(response=>response.json()).then(data=>{selectionRecordData=data;}));
+  loads.push(fetch('assets/title_intro.json').then(response=>response.json()).then(data=>{titleIntroData=data;}));
   return Promise.all(loads);
 }
 
-/* A9E6/A945 presentation order. Counts are NTSC VBlanks: each 6BC2/6BC6
-   fade is 40 frames, followed by the recovered 54/108 BIOS-tick holds. */
-const START_SFT_HOLD=40,START_SFT_FADE_OUT=218;
-const START_PANDA_FADE_IN=258,START_PANDA_HOLD=298,START_PANDA_FADE_OUT=654;
-const START_TITLE_FADE_IN=694,START_TITLE_READY=734;
-const SCENE_STARTUP=0,SCENE_TITLE=1,SCENE_TITLE_FADE=2,SCENE_MENU=3,SCENE_SELECTION=4,SCENE_BATTLE=5,SCENE_BATTLE_FADE=6;
-let scene=SCENE_STARTUP,sceneFrame=0,menuDisplayed=5,logicalMode=0;
-let p1=0,p2=0,keys1=0,keys2=0,lastKeys1=0,lastKeys2=0,touch=0,last=0,acc=0,presentationAcc=0;
-const bit1={ArrowRight:1,ArrowLeft:2,ArrowDown:4,ArrowUp:8,KeyZ:16,KeyX:32,Enter:64};
-const bit2={KeyD:1,KeyA:2,KeyS:4,KeyW:8,KeyN:16,KeyM:32,ShiftLeft:64};
+const SCENE_STARTUP=0,SCENE_STORY=1,SCENE_TITLE=2,SCENE_TITLE_FADE=3,SCENE_MENU=4,SCENE_SELECTION=5,SCENE_BATTLE=6,SCENE_BATTLE_FADE=7;
+let scene=SCENE_STARTUP,sceneFrame=0,menuDisplayed=5,logicalMode=0,menuStarted=false,introStarted=false,storyStarted=false,waitStarted=false;
+let p1=0,p2=0,keys1=0,keys2=0,lastKeys1=0,lastKeys2=0,touch1=0,touch2=0,last=0,acc=0,presentationAcc=0;
+let bootBiosSeed=0;
+const bit1={KeyQ:10,KeyA:2,KeyZ:6,KeyX:4,KeyC:5,KeyD:1,KeyE:9,KeyW:8,Tab:16,ShiftLeft:32};
+const bit2={Numpad7:10,Numpad4:2,Numpad1:6,Numpad2:4,Numpad3:5,Numpad6:1,Numpad9:9,Numpad8:8,Enter:16,NumpadEnter:16,ShiftRight:32};
 addEventListener('keydown',event=>{if(bit1[event.code]){keys1|=bit1[event.code];event.preventDefault();}else if(bit2[event.code]){keys2|=bit2[event.code];event.preventDefault();}});
 addEventListener('keyup',event=>{if(bit1[event.code]){keys1&=~bit1[event.code];event.preventDefault();}else if(bit2[event.code]){keys2&=~bit2[event.code];event.preventDefault();}});
-document.querySelectorAll('.key').forEach(element=>{const value=+element.dataset.bit;const on=event=>{touch|=value;event.preventDefault();},off=event=>{touch&=~value;event.preventDefault();};element.addEventListener('pointerdown',on);element.addEventListener('pointerup',off);element.addEventListener('pointercancel',off);element.addEventListener('pointerleave',off);});
-function drawBlack(){ctx.fillStyle='#000';ctx.fillRect(0,0,320,224);}
-function drawFade(path,alpha){drawBlack();ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,alpha));ctx.drawImage(image(path),0,0);ctx.restore();}
+const virtualPointers=new Map();
+function updateVirtual(){touch1=touch2=0;for(const value of virtualPointers.values()){if(value.player===0)touch1|=value.bits;else touch2|=value.bits;}}
+document.querySelectorAll('.key[data-bit]').forEach(element=>{const player=+element.dataset.player,bits=+element.dataset.bit;const down=event=>{virtualPointers.set(event.pointerId,{player,bits,element});element.classList.add('pressed');element.setPointerCapture?.(event.pointerId);updateVirtual();event.preventDefault();},up=event=>{const held=virtualPointers.get(event.pointerId);if(held)held.element.classList.remove('pressed');virtualPointers.delete(event.pointerId);updateVirtual();event.preventDefault();};element.addEventListener('pointerdown',down);element.addEventListener('pointerup',up);element.addEventListener('pointercancel',up);element.addEventListener('lostpointercapture',up);});
+function resolution(width,height){if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;canvas.style.aspectRatio=`${width}/${height}`;ctx.imageSmoothingEnabled=false;}}
+function drawBlack(){ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);}
+const fadeCanvas=document.createElement('canvas');const fadeCtx=fadeCanvas.getContext('2d',{alpha:false});let fadeKey='';
+function drawIndexedFade(path,width,height,palette,direction,remaining,total){const key=[path,direction,remaining].join(',');if(key!==fadeKey){if(fadeCanvas.width!==width||fadeCanvas.height!==height){fadeCanvas.width=width;fadeCanvas.height=height;}const source=sourceIndexAtlas(path,width,height),pixels=fadeCtx.createImageData(width,height),rgba=pixels.data,step=direction===1?remaining:(direction===2?total-remaining:0);for(let at=0;at<source.length;at++){const colour=source[at]*3,out=at*4;rgba[out]=selectionDacComponent(palette[colour],0,step,total);rgba[out+1]=selectionDacComponent(palette[colour+1],0,step,total);rgba[out+2]=selectionDacComponent(palette[colour+2],0,step,total);rgba[out+3]=255;}fadeCtx.putImageData(pixels,0,0);fadeKey=key;}drawBlack();ctx.drawImage(fadeCanvas,0,0);}
 
-function drawStartup(){
-  if(sceneFrame<START_SFT_HOLD)drawFade('sft_screen.png',(sceneFrame+1)/40);
-  else if(sceneFrame<START_SFT_FADE_OUT)ctx.drawImage(image('sft_screen.png'),0,0);
-  else if(sceneFrame<START_PANDA_FADE_IN)drawFade('sft_screen.png',(START_PANDA_FADE_IN-sceneFrame-1)/40);
-  else if(sceneFrame<START_PANDA_HOLD)drawFade('panda_screen.png',(sceneFrame-START_PANDA_FADE_IN+1)/40);
-  else if(sceneFrame<START_PANDA_FADE_OUT)ctx.drawImage(image('panda_screen.png'),0,0);
-  else if(sceneFrame<START_TITLE_FADE_IN)drawFade('panda_screen.png',(START_TITLE_FADE_IN-sceneFrame-1)/40);
-  else drawFade('title_screen.png',(sceneFrame-START_TITLE_FADE_IN+1)/40);
-  if(sceneFrame>=START_TITLE_READY){scene=SCENE_TITLE;sceneFrame=0;}
+function drawStartup(elapsed,presentationTicks){
+  if(!introStarted){Module._sango_web_intro_begin();introStarted=true;}
+  const done=Module._sango_web_intro_tick(Math.max(0,Math.round(elapsed*1000)),presentationTicks);
+  const sft=Module._sango_web_intro_state(1)===1,path=sft?'wasm_sft_screen_indices.png':'wasm_panda_screen_indices.png',width=sft?320:640,height=sft?200:480,palette=sft?staticPaletteData.sft:staticPaletteData.panda;resolution(width,height);
+  drawIndexedFade(path,width,height,palette,Module._sango_web_intro_state(3),Module._sango_web_intro_state(2),40);
+  if(done){scene=SCENE_STORY;sceneFrame=0;}
 }
-function drawTitle(now){ctx.drawImage(image('title_screen.png'),0,0);if(now!==0){scene=SCENE_TITLE_FADE;sceneFrame=0;}}
-function drawTitleFade(){drawFade('title_screen.png',(39-sceneFrame)/40);if(sceneFrame>=39){scene=SCENE_MENU;sceneFrame=0;menuDisplayed=5;}}
+const titleStoryCanvas=document.createElement('canvas');titleStoryCanvas.width=640;titleStoryCanvas.height=480;
+const titleStoryCtx=titleStoryCanvas.getContext('2d',{alpha:false});titleStoryCtx.imageSmoothingEnabled=false;
+let titleGlyphMap=null;
+let titleStoryKey='';
+function titleGlyphs(){
+  if(titleGlyphMap)return titleGlyphMap;
+  titleGlyphMap=new Map();
+  for(const glyph of titleIntroData.glyphs)titleGlyphMap.set(`${glyph.wide}:${glyph.character}`,glyph);
+  return titleGlyphMap;
+}
+function drawStory(elapsed,presentationTicks){
+  resolution(640,480);
+  if(!storyStarted){Module._sango_web_title_story_begin();storyStarted=true;}
+  const packed=(keys1|touch1)|((keys2|touch2)<<8);
+  const done=Module._sango_web_title_story_tick(Math.max(0,Math.round(elapsed*1000)),packed,presentationTicks);
+  const storyScene=Module._sango_web_title_story_state(1),storyFrame=Module._sango_web_title_story_state(2),direction=Module._sango_web_title_story_state(4),remaining=Module._sango_web_title_story_state(3),glyphCount=Module._sango_web_title_story_state(6),key=[storyScene,storyFrame,direction,remaining,glyphCount].join(',');
+  if(key!==titleStoryKey){const atlas=sourceIndexAtlas('title_intro_frames_wasm_indices.png',3840,2400),buffer=new Uint8Array(640*480);for(let y=0;y<480;y++){const start=(storyScene*480+y)*3840+storyFrame*640;buffer.set(atlas.subarray(start,start+640),y*640);}const glyphImage=image('title_intro_glyphs_wasm_indices.png'),glyphSource=sourceIndexAtlas('title_intro_glyphs_wasm_indices.png',glyphImage.naturalWidth,glyphImage.naturalHeight),glyphMap=titleGlyphs();for(let index=0;index<glyphCount;index++){const character=Module._sango_web_title_story_glyph(index,0),x=Module._sango_web_title_story_glyph(index,1),y=Module._sango_web_title_story_glyph(index,2),wide=Module._sango_web_title_story_glyph(index,3),glyph=glyphMap.get(`${wide}:${character}`);if(!glyph)continue;for(let gy=0;gy<15;gy++)for(let gx=0;gx<glyph.width;gx++){const value=glyphSource[(glyph.y+gy)*glyphImage.naturalWidth+glyph.x+gx],dx=x+gx,dy=y+gy;if(value!==0&&dx>=0&&dx<640&&dy>=0&&dy<480)buffer[dy*640+dx]=value;}}const pixels=titleStoryCtx.createImageData(640,480),rgba=pixels.data,palette=titleIntroData.palette6,step=direction===1?remaining:(direction===2?20-remaining:0);for(let at=0;at<buffer.length;at++){const colour=buffer[at]*3,out=at*4;rgba[out]=selectionDacComponent(palette[colour],0,step,20);rgba[out+1]=selectionDacComponent(palette[colour+1],0,step,20);rgba[out+2]=selectionDacComponent(palette[colour+2],0,step,20);rgba[out+3]=255;}titleStoryCtx.putImageData(pixels,0,0);titleStoryKey=key;}
+  drawBlack();ctx.drawImage(titleStoryCanvas,0,0);
+  if(done){scene=SCENE_TITLE;sceneFrame=0;}
+}
+function drawTitle(presentationTicks){
+  resolution(640,480);
+  if(!waitStarted){Module._sango_web_wait_screen_begin();waitStarted=true;}
+  const done=Module._sango_web_wait_screen_tick((keys1|touch1)|((keys2|touch2)<<8),presentationTicks);
+  drawIndexedFade('wasm_title_screen_indices.png',640,480,staticPaletteData.title,Module._sango_web_wait_screen_state(2),Module._sango_web_wait_screen_state(1),40);
+  if(done){scene=SCENE_MENU;sceneFrame=0;menuDisplayed=5;waitStarted=false;}
+}
 
-function menuStep(){
-  /* A64E consumes P1 when nonzero and otherwise P2, then applies its exact
-     direction and confirmation masks. */
-  const edge1=(keys1|touch)&~lastKeys1,edge2=keys2&~lastKeys2;
-  const edge=edge1!==0?edge1:edge2;
-  if(edge&(1|4))menuDisplayed=menuDisplayed===5?0:menuDisplayed+1;
-  else if(edge&(2|8))menuDisplayed=menuDisplayed===0?5:menuDisplayed-1;
-  if(edge&(16|32)){
-    const logical=5-menuDisplayed;
-    /* 0353 has automatic P2; 0447 keeps both original controller slots live.
-       Other incomplete modes remain visible and are never redirected. */
-    if(logical===1||logical===2){logicalMode=logical;Module._sango_web_selection_begin(0,0,0,logical===1?2:0);p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
+function beginMenu(){
+  if(menuStarted)return;
+  Module._sango_web_menu_begin(keys1|touch1,keys2|touch2);
+  menuStarted=true;
+}
+const menuCanvas=document.createElement('canvas');menuCanvas.width=640;menuCanvas.height=480;const menuCtx=menuCanvas.getContext('2d',{alpha:false});let menuKey='';
+function rebuildMenu(displayed,phase,remaining){const source=sourceIndexAtlas(`wasm_main_menu_${displayed}_indices.png`,640,480),pixels=menuCtx.createImageData(640,480),rgba=pixels.data,palette=menuPaletteData.dac6,step=phase===3?40-remaining:0;for(let at=0;at<source.length;at++){const colour=source[at]*3,out=at*4;rgba[out]=selectionDacComponent(palette[colour],0,step,40);rgba[out+1]=selectionDacComponent(palette[colour+1],0,step,40);rgba[out+2]=selectionDacComponent(palette[colour+2],0,step,40);rgba[out+3]=255;}menuCtx.putImageData(pixels,0,0);}
+function drawMenu(presentationTicks){
+  resolution(640,480);
+  beginMenu();
+  const done=Module._sango_web_menu_tick(keys1|touch1,keys2|touch2,presentationTicks);
+  menuDisplayed=Module._sango_web_menu_displayed();
+  const phase=Module._sango_web_menu_debug(8),remaining=Module._sango_web_menu_debug(9),key=`${menuDisplayed},${phase},${remaining}`;if(key!==menuKey){rebuildMenu(menuDisplayed,phase,remaining);menuKey=key;}ctx.drawImage(menuCanvas,0,0);
+  if(done){
+    const result=Module._sango_web_menu_result();
+    logicalMode=Module._sango_web_dispatch_main_mode(result,bootBiosSeed);
+    menuStarted=false;
+    if(logicalMode===0x0353||logicalMode===0x0447){p1=0;p2=0;scene=SCENE_SELECTION;sceneFrame=0;}
   }
 }
-function drawMenu(){menuStep();ctx.drawImage(image(`main_menu_${menuDisplayed}.png`),0,0);}
-function selection(){
+function selection(elapsed,presentationTicks){
   /* A099/A1FA/A336 now run in the C99 reconstruction.  Arcade mode really
      displays both sides together, but only P1 is human-controlled: 4854h
      enables the recovered automatic P2 route and confirmation sequence. */
-  const edge1=(keys1|touch)&~lastKeys1,edge2=keys2&~lastKeys2;
-  const done=Module._sango_web_selection_tick(edge1,edge2);
+  const done=Module._sango_web_selection_tick(keys1|touch1,keys2|touch2,Math.max(0,Math.round(elapsed*1000)),presentationTicks);
   p1=Module._sango_web_selection_value(0);
   p2=Module._sango_web_selection_value(1);
   if(done){
-    Module._sango_web_start(p1,p2,logicalMode===1?1:0);
-    arenaPaletteLoad(p2);
-    scene=SCENE_BATTLE;sceneFrame=0;acc=0;
+    if(Module._sango_web_selection_next_target()===0x2bf1){Module._sango_web_battle_match_begin();scene=SCENE_BATTLE;sceneFrame=0;acc=0;}
   }
 }
 const selectionCanvas=document.createElement('canvas');selectionCanvas.width=320;selectionCanvas.height=200;
 const selectionCtx=selectionCanvas.getContext('2d',{alpha:false});let selectionKey='';
 function selectionOverlay(destination,source,sourceWidth,sx,sy,width,height,dx,dy,flip){for(let y=0;y<height;y++)for(let x=0;x<width;x++){const value=source[(sy+y)*sourceWidth+sx+x];if(value===0)continue;const targetX=dx+(flip?width-1-x:x),targetY=dy+y;if(targetX>=0&&targetX<320&&targetY>=0&&targetY<200)destination[targetY*320+targetX]=value;}}
+function selectionDacComponent(source6,target6,step,total=80){const value6=source6+Math.trunc((target6-source6)*step/total);return Math.floor((value6*255+31)/63);}
 function rebuildSelection(){
   const descriptor1=Module._sango_web_selection_state(0),descriptor2=Module._sango_web_selection_state(1),active=Module._sango_web_selection_state(2),ready=Module._sango_web_selection_state(3),mode=Module._sango_web_selection_state(4),tick=Module._sango_web_selection_state(5),descriptors=[descriptor1,descriptor2];
-  const background=sourceIndexAtlas('selection_background_indices.png',320,200),normal=sourceIndexAtlas('selection_portraits_normal_indices.png',3712,130),alternate=sourceIndexAtlas('selection_portraits_alternate_indices.png',3712,130),cursors=sourceIndexAtlas('selection_cursor_indices.png',2304,40),markers=sourceIndexAtlas('selection_marker_indices.png',66,36),buffer=new Uint8Array(background),order=active!==0?[0,1]:[1,0];
+  const background=sourceIndexAtlas('selection_background_indices.png',320,200),normal=sourceIndexAtlas('selection_portraits_normal_indices.png',3712,130),alternate=sourceIndexAtlas('selection_portraits_alternate_indices.png',3712,130),cursors=sourceIndexAtlas('selection_cursor_indices.png',2304,40),markers=sourceIndexAtlas('selection_marker_indices.png',66,36),confirms=sourceIndexAtlas('selection_confirm_indices.png',462,79),buffer=new Uint8Array(background),order=active!==0?[0,1]:[1,0];
   for(const side of order){const descriptor=descriptors[side],choice=descriptor&15,[width,height]=selectionRecordData.portrait_sizes[choice],source=(descriptor&0x8000)!==0?alternate:normal;selectionOverlay(buffer,source,3712,choice*232,0,width,height,side===0?0:320-width,200-height,side!==0);}
   for(let side=0;side<2;side++){const choice=descriptors[side]&15,[width,height]=selectionRecordData.cursor_sizes[choice];selectionOverlay(buffer,cursors,2304,choice*144,0,width,height,Math.floor((160-width)/2)+side*160,195-height,false);}
   for(let side=0;side<2;side++){const committed=(ready&(1<<side))!==0,live=(mode&(1<<side))!==0;if(!committed&&!(live&&(tick&1)!==0))continue;const choice=descriptors[side]&15,[width,height]=selectionRecordData.marker_sizes[side],x=(choice&7)*34+24,y=(side===0?0:3)+((choice&8)!==0?34:0);selectionOverlay(buffer,markers,66,side*33,0,width,height,x,y,false);}
-  const pixels=selectionCtx.createImageData(320,200),rgba=pixels.data,palette=selectionPaletteData.dac;for(let at=0;at<buffer.length;at++){const colour=palette[buffer[at]],out=at*4;rgba[out]=colour>>>16;rgba[out+1]=(colour>>>8)&255;rgba[out+2]=colour&255;rgba[out+3]=255;}selectionCtx.putImageData(pixels,0,0);
+  const finish=Module._sango_web_selection_state(8),confirmFrame=Module._sango_web_selection_state(9);if(finish>=1&&finish<=3){const [width,height]=selectionRecordData.confirm_sizes[confirmFrame],[x,y]=selectionRecordData.confirm_offsets[confirmFrame];selectionOverlay(buffer,confirms,462,confirmFrame*66,0,width,height,x,y,false);}
+  const phase=Module._sango_web_selection_state(6),fadeIn=Module._sango_web_selection_state(7),fadeOut=Module._sango_web_selection_state(11),pixels=selectionCtx.createImageData(320,200),rgba=pixels.data,palette=selectionPaletteData.dac6;for(let at=0;at<buffer.length;at++){const colour=buffer[at]*3,out=at*4,step=phase===1?fadeIn:(finish===3?80-fadeOut:0),target=finish===3?63:0;rgba[out]=selectionDacComponent(palette[colour],target,step);rgba[out+1]=selectionDacComponent(palette[colour+1],target,step);rgba[out+2]=selectionDacComponent(palette[colour+2],target,step);rgba[out+3]=255;}selectionCtx.putImageData(pixels,0,0);
 }
-function drawSelection(){const key=[Module._sango_web_selection_state(0),Module._sango_web_selection_state(1),Module._sango_web_selection_state(2),Module._sango_web_selection_state(3),Module._sango_web_selection_state(4),Module._sango_web_selection_state(5)&1].join(',');if(key!==selectionKey){rebuildSelection();selectionKey=key;}drawBlack();ctx.drawImage(selectionCanvas,0,0);}
+function drawSelection(){resolution(320,200);const key=[Module._sango_web_selection_state(0),Module._sango_web_selection_state(1),Module._sango_web_selection_state(2),Module._sango_web_selection_state(3),Module._sango_web_selection_state(4),Module._sango_web_selection_state(5)&1,Module._sango_web_selection_state(6),Module._sango_web_selection_state(7),Module._sango_web_selection_state(8),Module._sango_web_selection_state(9),Module._sango_web_selection_state(11)].join(',');if(key!==selectionKey){rebuildSelection();selectionKey=key;}drawBlack();ctx.drawImage(selectionCanvas,0,0);}
 function fval(player,field){return Module._sango_web_fighter_value(player,field);}
 function pval(player,field){return Module._sango_web_projectile_value(player,field);}
 function ival(index,field){return Module._sango_web_impact_value(index,field);}
@@ -117,18 +151,26 @@ function drawIndexedEffect(path,atlasWidth,atlasHeight,cellWidth,cellHeight,fram
 function drawStateEffects(){for(let index=0;index<4;index++)if(seval(index,0))drawIndexedEffect('combat_state_effect_indices.png',96,16,24,16,seval(index,3),seval(index,1)-Module._sango_web_camera(),seval(index,2),seval(index,4)!==0);}
 function drawActorEffects(){for(let index=0;index<2;index++)if(aeval(index,0))drawIndexedEffect('combat_actor_effect_indices.png',96,24,24,24,aeval(index,3),aeval(index,1)-Module._sango_web_camera(),aeval(index,2)-16,aeval(index,4)!==0);}
 function drawActorOverlays(){for(let index=0;index<2;index++)if(aoval(index,0))drawIndexedEffect('combat_actor_overlay_indices.png',768,32,48,32,aoval(index,3),aoval(index,1)-Module._sango_web_camera(),aoval(index,2),false);}
+function dynamicPack(arena){const buffer=dynamicBackgroundPacks[arena],view=new DataView(buffer);if(view.getUint32(0,false)!==0x53324247||view.getUint16(4,true)!==1||view.getUint16(6,true)!==arena)throw new Error('invalid dynamic background pack');const primarySize=view.getUint32(8,true),secondarySize=view.getUint32(12,true),actorSize=view.getUint32(16,true),paletteSize=view.getUint32(20,true);if(paletteSize!==768||24+primarySize+secondarySize+actorSize+paletteSize!==buffer.byteLength)throw new Error('invalid dynamic background sizes');let offset=24;const primary=new Uint8Array(buffer,offset,primarySize);offset+=primarySize;const secondary=new Uint8Array(buffer,offset,secondarySize);offset+=secondarySize;const actors=new Uint8Array(buffer,offset,actorSize);offset+=actorSize;const palette=new Uint8Array(buffer,offset,paletteSize);return{primary,secondary,actors,palette};}
+function dynamicCopy(destination,destinationOffset,source,sourceOffset,width,height,destinationStride,sourceStride){for(let row=0;row<height;row++)destination.set(source.subarray(sourceOffset+row*sourceStride,sourceOffset+row*sourceStride+width),destinationOffset+row*destinationStride);}
+function dynamicSparse(destination,source,scrollX,scrollY){let cursor=0;const lastRow=scrollY+192,lastColumn=scrollX+320;for(let row=0;row<lastRow;row++){let column=0;while(column<512){const word=source[cursor]|(source[cursor+1]<<8),count=word&0x7fff,end=column+count;cursor+=2;if(count===0||end>512)throw new Error('invalid sparse background run');if((word&0x8000)===0){if(row>=scrollY&&column<lastColumn&&end>scrollX){const first=Math.max(column,scrollX),limit=Math.min(end,lastColumn);destination.set(source.subarray(cursor+first-column,cursor+limit-column),(row-scrollY)*320+first-scrollX);}cursor+=count;}column=end;}}}
+function dynamicPerspective(destination,secondary,scrollX,scrollY,sourceX,visibleWidth,sourceStride,destinationX,height){let dx=destinationX-scrollX,width=visibleWidth,source=sourceX-Math.floor(sourceX*scrollX/192)+Math.floor(scrollY/2)*sourceStride;if(dx<0){width+=dx;source-=dx;dx=0;}if(width>0)dynamicCopy(destination,dx,secondary,source,width,height,320,sourceStride);}
+function dynamicWaveOffsets(scrollX){const result=[],transformed=Math.floor(scrollX/2)+48,delta=Math.abs(scrollX-transformed),quotient=Math.floor(delta/36),remainder=delta%36;let current=transformed,error=0;for(let index=0;index<36;index++){result.push(current&255);current+=scrollX<96?-quotient:quotient;error+=remainder;if(error>=36){error-=36;current+=scrollX<96?-1:1;}}return result;}
+function composeDynamicBackground(scrollX){const state=dynamicBackground,arena=state.arena,primary=state.pack.primary,secondary=state.pack.secondary,destination=arenaIndices,scrollY=16;destination.fill(0);let sparse=false,actorScrollX=scrollX,actorScrollY=scrollY;switch(arena){case 0:dynamicPerspective(destination,secondary,scrollX,scrollY,38,138,176,94,170);sparse=true;break;case 1:dynamicCopy(destination,0,secondary,Math.floor(scrollX/2)+Math.floor(scrollY/2)*464,320,94-Math.floor(scrollY/2),320,464);sparse=true;break;case 2:case 5:case 8:case 9:case 13:case 14:dynamicCopy(destination,0,primary,scrollY*512+scrollX,320,192,320,512);break;case 3:dynamicCopy(destination,0,secondary,Math.floor(scrollX/2)+Math.floor(scrollY/2)*466,320,70,320,466);sparse=true;break;case 4:dynamicPerspective(destination,secondary,scrollX,scrollY,35,237,272,47,101);sparse=true;break;case 6:{let x=142-scrollX,width=141,source=50-Math.floor(50*scrollX/192);if(x<0){width+=x;source-=x;x=0;}if(width>0)dynamicCopy(destination,(19-scrollY)*320+x,secondary,source,width,118,320,192);sparse=true;break;}case 7:{let x=190-scrollX,width=133,source=27-Math.floor(27*scrollX/192);if(x<0){width+=x;source-=x;x=0;}if(width>0)dynamicCopy(destination,(43-scrollY)*320+x,secondary,source,width,72,320,160);sparse=true;break;}case 10:dynamicCopy(destination,0,secondary,Math.floor(scrollX/2)+Math.floor(scrollY/2)*416,320,73,320,416);sparse=true;break;case 11:dynamicCopy(destination,0,secondary,(Math.floor(scrollY/2)+8)*512+Math.floor(scrollX/2)+48,320,192,320,512);sparse=true;actorScrollX=Math.floor(scrollX/2)+48;actorScrollY=Math.floor(scrollY/2)+8;break;case 12:case 15:{const offsets=dynamicWaveOffsets(scrollX),upper=arena===12?82-scrollY:172-scrollY,lower=20+scrollY;let destinationRow=0,source;if(arena===12){source=scrollY*512+Math.floor(scrollX/4)+72;dynamicCopy(destination,0,primary,source,320,upper,320,512);destinationRow=upper;source=(scrollY+upper)*512+Math.floor(scrollX/2)+48;dynamicCopy(destination,destinationRow*320,primary,source,320,90,320,512);destinationRow+=90;source+=90*512;}else{source=scrollY*512+Math.floor(scrollX/2)+48;dynamicCopy(destination,0,primary,source,320,upper,320,512);destinationRow=upper;source+=upper*512;}for(let row=0;row<lower;row++){dynamicCopy(destination,destinationRow*320,primary,source,320,1,320,512);source+=512-offsets[row];destinationRow++;}actorScrollX=Math.floor(scrollX/2)+48;break;}default:throw new Error('invalid dynamic background index');}if(sparse)dynamicSparse(destination,primary,scrollX,scrollY);for(let actor=0;actor<state.meta.actors.length;actor++){const meta=state.meta.actors[actor],animation=state.actorStates[actor],frame=meta.frames[animation.frame].index,source=meta.source_offset_after_8beb+meta.frame_stride*frame,left=meta.x-actorScrollX,top=meta.y-actorScrollY,width=meta.frame_width,height=meta.frame_height;for(let y=0;y<height;y++){const targetY=top+y;if(targetY<0||targetY>=192)continue;for(let x=0;x<width;x++){const targetX=left+x,value=state.pack.actors[source+4+y*width+x];if(value!==0&&targetX>=0&&targetX<320)destination[targetY*320+targetX]=value;}}}state.camera=scrollX;state.dirty=false;}
+function dynamicBackgroundTick(){if(!dynamicBackground)return;for(let actor=0;actor<dynamicBackground.actorStates.length;actor++){const state=dynamicBackground.actorStates[actor],frames=dynamicBackground.meta.actors[actor].frames;state.timer=(state.timer-1)&65535;if(state.timer===0){state.frame++;if(state.frame>=frames.length)state.frame=0;state.timer=frames[state.frame].delay;dynamicBackground.dirty=true;}}}
+function ensureDynamicBackground(camera){if(dynamicBackground&&(dynamicBackground.dirty||dynamicBackground.camera!==camera)){composeDynamicBackground(camera);renderArenaPalette();}}
 const arenaCanvas=document.createElement('canvas');arenaCanvas.width=512;arenaCanvas.height=192;
 const arenaCtx=arenaCanvas.getContext('2d',{alpha:false,willReadFrequently:true});arenaCtx.imageSmoothingEnabled=false;
-const arenaTimers=new Uint16Array(6);let arenaState=null,arenaIndices=null;
-function renderArenaPalette(){const pixels=arenaCtx.createImageData(512,192),data=pixels.data;for(let at=0;at<arenaIndices.length;at++){const colour=arenaState.source[arenaIndices[at]],offset=at*4;data[offset]=colour>>>16;data[offset+1]=(colour>>>8)&255;data[offset+2]=colour&255;data[offset+3]=255;}arenaCtx.putImageData(pixels,0,0);}
-function arenaPaletteLoad(arena){const source=image(`arena_full_indices_${String(arena).padStart(2,'0')}.png`),data=arenaPaletteData[arena],scratch=document.createElement('canvas'),scratchCtx=scratch.getContext('2d',{willReadFrequently:true});scratch.width=512;scratch.height=192;scratchCtx.drawImage(source,0,0);const rgba=scratchCtx.getImageData(0,0,512,192).data;arenaIndices=new Uint8Array(512*192);for(let at=0;at<arenaIndices.length;at++)arenaIndices[at]=rgba[at*4];arenaState={data,source:data.dac.slice(),base:data.dac.slice(),display:data.display.slice()};arenaTimers.fill(0);arenaPaletteGeneration++;fighterKeys[0]=fighterKeys[1]=projectileKeys[0]=projectileKeys[1]='';hudKey='';renderArenaPalette();}
+const arenaTimers=new Uint16Array(6);let arenaState=null,arenaIndices=null,dynamicBackground=null,arenaSourceWidth=512;
+function renderArenaPalette(){const pixels=arenaCtx.createImageData(arenaSourceWidth,192),data=pixels.data;for(let at=0;at<arenaIndices.length;at++){const colour=arenaState.source[arenaIndices[at]],offset=at*4;data[offset]=colour>>>16;data[offset+1]=(colour>>>8)&255;data[offset+2]=colour&255;data[offset+3]=255;}arenaCtx.putImageData(pixels,0,0);}
+function arenaPaletteLoad(arena){const data=arenaPaletteData[arena],pack=dynamicPack(arena),meta=dynamicBackgroundData.arenas[arena],dac=[];for(let index=0;index<256;index++){const red=Math.floor((pack.palette[index*3]*255+31)/63),green=Math.floor((pack.palette[index*3+1]*255+31)/63),blue=Math.floor((pack.palette[index*3+2]*255+31)/63);dac.push((red<<16)|(green<<8)|blue);}arenaSourceWidth=320;arenaIndices=new Uint8Array(320*192);dynamicBackground={arena,pack,meta,camera:-1,dirty:true,actorStates:meta.actors.map(actor=>({frame:0,timer:actor.frames[0].delay}))};arenaState={data,source:dac.slice(),base:dac.slice(),display:data.display.slice()};arenaTimers.fill(0);arenaPaletteGeneration++;fighterKeys[0]=fighterKeys[1]=projectileKeys[0]=projectileKeys[1]='';hudKey='';dynamicBackgroundTick();composeDynamicBackground(Module._sango_web_camera());renderArenaPalette();}
 function rotateRight(values,start,count){if(count===0)return;const saved=values[start+count-1];for(let index=count-1;index!==0;index--)values[start+index]=values[start+index-1];values[start]=saved;}
 function rotateLeft(values,start,count){if(count===0)return;const saved=values[start];for(let index=0;index+1<count;index++)values[start+index]=values[start+index+1];values[start+count-1]=saved;}
 function rotateColumnsUp(values,start,rows){if(rows===0)return;for(let column=0;column<16;column++){const first=start+column,saved=values[first];for(let row=0;row+1<rows;row++)values[first+row*16]=values[first+(row+1)*16];values[first+(rows-1)*16]=saved;}}
 function arenaPaletteTick(){if(!arenaState)return;let dirty=false;for(let index=0;index<arenaState.data.records.length;index++){const [mode,start,run,delay]=arenaState.data.records[index];if(arenaTimers[index]===0){arenaTimers[index]=delay;if(mode===0)rotateRight(arenaState.source,start,run);else if(mode===1)rotateLeft(arenaState.source,start,run);else if(mode===2)rotateColumnsUp(arenaState.source,start,run);dirty=true;}arenaTimers[index]--;}if(!dirty)return;arenaPaletteGeneration++;renderArenaPalette();}
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=320;shadowCanvas.height=9;
 const shadowCtx=shadowCanvas.getContext('2d');const shadowInset=[20,12,6,2,0,2,6,12,20],shadowTrim=[40,24,12,4,0,4,12,24,40];
-function drawActorShadows(){const add=new Uint8Array(320*9),camera=Module._sango_web_camera();for(let player=0;player<2;player++){const actorLeft=fval(player,0),actorWidth=fval(player,2);for(let row=0;row<9;row++){let x=actorLeft+shadowInset[row]-camera,width=actorWidth-shadowTrim[row];if(x<0){width+=x;x=0;}if(width<=0)break;if(x+width>320)width=320-x;if(width<=0)break;for(let column=0;column<width;column++){const at=row*320+x+column;add[at]=(add[at]+2)&255;}}}const pixels=shadowCtx.createImageData(320,9),rgba=pixels.data;for(let row=0;row<9;row++)for(let x=0;x<320;x++){const delta=add[row*320+x];if(delta!==0){const source=arenaIndices[(171+row)*512+x+camera],colour=arenaState.source[(source+delta)&255],at=(row*320+x)*4;rgba[at]=colour>>>16;rgba[at+1]=(colour>>>8)&255;rgba[at+2]=colour&255;rgba[at+3]=255;}}shadowCtx.putImageData(pixels,0,0);ctx.drawImage(shadowCanvas,0,171);}
+function drawActorShadows(){const add=new Uint8Array(320*9),camera=Module._sango_web_camera();for(let player=0;player<2;player++){const actorLeft=fval(player,0),actorWidth=fval(player,2);for(let row=0;row<9;row++){let x=actorLeft+shadowInset[row]-camera,width=actorWidth-shadowTrim[row];if(x<0){width+=x;x=0;}if(width<=0)break;if(x+width>320)width=320-x;if(width<=0)break;for(let column=0;column<width;column++){const at=row*320+x+column;add[at]=(add[at]+2)&255;}}}const pixels=shadowCtx.createImageData(320,9),rgba=pixels.data;for(let row=0;row<9;row++)for(let x=0;x<320;x++){const delta=add[row*320+x];if(delta!==0){const sourceX=dynamicBackground?x:x+camera,source=arenaIndices[(171+row)*arenaSourceWidth+sourceX],colour=arenaState.source[(source+delta)&255],at=(row*320+x)*4;rgba[at]=colour>>>16;rgba[at+1]=(colour>>>8)&255;rgba[at+2]=colour&255;rgba[at+3]=255;}}shadowCtx.putImageData(pixels,0,0);ctx.drawImage(shadowCanvas,0,171);}
 const hudCanvas=document.createElement('canvas');hudCanvas.width=320;hudCanvas.height=33;
 const hudCtx=hudCanvas.getContext('2d');hudCtx.imageSmoothingEnabled=false;
 let hudKey='';
@@ -144,8 +186,8 @@ function hudPower(buffer,first,second){for(let position=0;position<100;position+
 function rebuildHud(time,hp1,hp2,pw1,pw2,wins1,wins2){const base=sourceIndexAtlas('hud_overlay_indices.png',320,33),dynamic=sourceIndexAtlas('hud_dynamic_indices.png',168,16),portraits1=sourceIndexAtlas('hud_portraits_p1_indices.png',528,33),portraits2=sourceIndexAtlas('hud_portraits_p2_indices.png',528,33),buffer=new Uint8Array(base);hudCopy(buffer,portraits1,528,p1*33,0,33,33,3,0);hudCopy(buffer,portraits2,528,p2*33,0,33,33,283,0);hudHealth(buffer,hp1,hp2);hudPower(buffer,pw1,pw2);hudCopy(buffer,dynamic,168,Math.floor(time/10)*16,0,16,16,143,4);hudCopy(buffer,dynamic,168,(time%10)*16,0,16,16,161,4);for(let marker=0;marker<wins1;marker++)hudCopy(buffer,dynamic,168,160,0,8,8,39+marker*8,23);for(let marker=0;marker<wins2;marker++)hudCopy(buffer,dynamic,168,160,0,8,8,272-marker*8,23);const pixels=hudCtx.createImageData(320,33),rgba=pixels.data;for(let at=0;at<buffer.length;at++){const source=buffer[at];if(source!==0){const colour=arenaState.source[source],out=at*4;rgba[out]=colour>>>16;rgba[out+1]=(colour>>>8)&255;rgba[out+2]=colour&255;rgba[out+3]=255;}}hudCtx.clearRect(0,0,320,33);hudCtx.putImageData(pixels,0,0);}
 function drawHud(){const time=Module._sango_web_round_time(),hp1=fval(0,4),hp2=fval(1,4),pw1=fval(0,8),pw2=fval(1,8),wins1=fval(0,9),wins2=fval(1,9),key=[p1,p2,time,hp1,hp2,pw1,pw2,wins1,wins2,arenaPaletteGeneration].join(',');if(time!==100){if(key!==hudKey){rebuildHud(time,hp1,hp2,pw1,pw2,wins1,wins2);hudKey=key;}ctx.drawImage(hudCanvas,0,6);}}
 function drawRoundResult(){if(Module._sango_web_mode()!==2||Module._sango_web_round_result_phase()===0)return;const resource=Module._sango_web_round_result();const width=roundResultWidths[resource],height=roundResultHeights[resource];ctx.drawImage(image('round_result.png'),resource*120,0,120,32,160-width/2,47-height/2,120,32);}
-function drawBattle(){drawBlack();ctx.drawImage(arenaCanvas,-Module._sango_web_camera(),0);drawActorShadows();drawFighter(0);drawFighter(1);drawProjectile(0);drawProjectile(1);drawStateEffects();drawImpacts();drawActorEffects();drawActorOverlays();drawHud();drawRoundResult();}
+function drawBattle(){const camera=Module._sango_web_camera();ensureDynamicBackground(camera);drawBlack();ctx.drawImage(arenaCanvas,dynamicBackground?0:-camera,0);drawActorShadows();drawFighter(0);drawFighter(1);drawProjectile(0);drawProjectile(1);drawStateEffects();drawImpacts();drawActorEffects();drawActorOverlays();drawHud();drawRoundResult();}
 function drawBattleFade(){drawBattle();ctx.fillStyle=`rgba(0,0,0,${Math.min(1,(sceneFrame+1)/40)})`;ctx.fillRect(0,0,320,224);if(sceneFrame>=39){scene=SCENE_MENU;sceneFrame=0;menuDisplayed=5;logicalMode=0;}}
-function frame(time){const now1=keys1|touch,now2=keys2,elapsed=Math.min(100,time-last);presentationAcc+=elapsed;while(presentationAcc>=1000/59.922){sceneFrame++;presentationAcc-=1000/59.922;}if(scene===SCENE_STARTUP)drawStartup();else if(scene===SCENE_TITLE)drawTitle(now1|now2);else if(scene===SCENE_TITLE_FADE)drawTitleFade();else if(scene===SCENE_MENU)drawMenu();else if(scene===SCENE_SELECTION){selection();drawSelection();}else if(scene===SCENE_BATTLE_FADE)drawBattleFade();else{acc+=elapsed;const step=1000/26.482;while(acc>=step){const paletteActive=Module._sango_web_mode()===1||Module._sango_web_mode()===2;Module._sango_web_tick(now1,now2);if(paletteActive)arenaPaletteTick();acc-=step;}drawBattle();if(logicalMode===2&&Module._sango_web_mode()===3){scene=SCENE_BATTLE_FADE;sceneFrame=0;}}lastKeys1=now1;lastKeys2=now2;last=time;requestAnimationFrame(frame);}
-window.Sango={boot:async()=>{await loadAll();last=performance.now();requestAnimationFrame(frame);},scene:()=>scene,menuDisplayed:()=>menuDisplayed,selection:()=>[p1,p2]};
+function frame(time){const now1=keys1|touch1,now2=keys2|touch2,elapsed=Math.min(100,time-last);let presentationTicks=0;presentationAcc+=elapsed;while(presentationAcc>=1000/59.922){sceneFrame++;presentationTicks++;presentationAcc-=1000/59.922;}if(scene===SCENE_STARTUP)drawStartup(elapsed,presentationTicks);else if(scene===SCENE_STORY)drawStory(elapsed,presentationTicks);else if(scene===SCENE_TITLE)drawTitle(presentationTicks);else if(scene===SCENE_MENU)drawMenu(presentationTicks);else if(scene===SCENE_SELECTION){selection(elapsed,presentationTicks);drawSelection();}else if(scene===SCENE_BATTLE){drawBlack();}else if(scene===SCENE_BATTLE_FADE)drawBattleFade();else{drawBlack();}lastKeys1=now1;lastKeys2=now2;last=time;requestAnimationFrame(frame);}
+window.Sango={boot:async()=>{await loadAll();const now=new Date(),seconds=now.getHours()*3600+now.getMinutes()*60+now.getSeconds()+now.getMilliseconds()/1000;bootBiosSeed=Math.floor(seconds*1193182/65536)&255;last=performance.now();requestAnimationFrame(frame);},scene:()=>scene,storyState:field=>Module._sango_web_title_story_state(field),menuDisplayed:()=>menuDisplayed,input:player=>player===0?(keys1|touch1):(keys2|touch2),selection:()=>[p1,p2],dynamicBackground:()=>dynamicBackground?{arena:dynamicBackground.arena,camera:dynamicBackground.camera,actors:dynamicBackground.actorStates.length,frames:dynamicBackground.actorStates.map(state=>state.frame),sourceWidth:arenaSourceWidth,copyModel:dynamicBackground.meta.copy_model}:null};
 })();
