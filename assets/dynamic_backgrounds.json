@@ -413,7 +413,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "36cfd49acfdc8619070d3301e9d808fcccccde7cee6eda4194732d066edf9437",
-      "initial_frame_with_actors_sha256": "36cfd49acfdc8619070d3301e9d808fcccccde7cee6eda4194732d066edf9437",
+      "initial_frame_with_actors_sha256": "f34ab5b674e9bf4f5ce8b445b4717a0906d6386e19322e6230fffbcd515c6b78",
       "md_projection": {
         "display_cram": [
           0,
@@ -1319,7 +1319,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "5b50199244fbf1c0d69f560c24ffab61e4c5313fb9895f049c6e722b604e84b5",
-      "initial_frame_with_actors_sha256": "5b50199244fbf1c0d69f560c24ffab61e4c5313fb9895f049c6e722b604e84b5",
+      "initial_frame_with_actors_sha256": "ad23d832b0ab0c2f58dfa819af7d01785c19184cc1ffd4375147d19e3c9579b9",
       "md_projection": {
         "display_cram": [
           0,
@@ -1886,14 +1886,14 @@
             3141756516
           ],
           [
-            581152757,
-            573243301,
-            578254711,
+            708509532,
+            581958229,
             662140789,
-            662141533,
-            1515574613,
-            1574819285,
-            1557976405
+            2004318045,
+            2004329941,
+            2774357333,
+            3722272085,
+            3452786013
           ],
           [
             858993510,
@@ -2353,7 +2353,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "eddd0328c995a7bd2c53e245d1179ffb40be90ee5814e89f04fb1bf5f4df48c6",
-      "initial_frame_with_actors_sha256": "eddd0328c995a7bd2c53e245d1179ffb40be90ee5814e89f04fb1bf5f4df48c6",
+      "initial_frame_with_actors_sha256": "8709b60daa4805bed90838b361411abe20d5755f8314bab18fe0635e149c8154",
       "md_projection": {
         "display_cram": [
           0,
@@ -4117,7 +4117,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "24a96159b078ddd125530c70fda4bb76fde334a2320a08be772576b358f865a2",
-      "initial_frame_with_actors_sha256": "24a96159b078ddd125530c70fda4bb76fde334a2320a08be772576b358f865a2",
+      "initial_frame_with_actors_sha256": "3dc2ac78b0522bf2bf2d749f2087e45c2d1e618c85643fb3fa31671e32b9ecd3",
       "md_projection": {
         "display_cram": [
           0,
@@ -5095,7 +5095,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "ecd20b18ae13f84943742d10968a76320f238781239314b603bcb2edd6edbc6b",
-      "initial_frame_with_actors_sha256": "ecd20b18ae13f84943742d10968a76320f238781239314b603bcb2edd6edbc6b",
+      "initial_frame_with_actors_sha256": "b4f6cfbf65d5e4ff0cd12087e1b9f4d2cc9f87b4759bef1d47a6ad9cb1315c4f",
       "md_projection": {
         "display_cram": [
           0,
@@ -6022,7 +6022,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "ee82ace1effce898d9e4109af4ba4dd377fbe7c8728d27dce988d0335c40b495",
-      "initial_frame_with_actors_sha256": "687de3e98b1f00541449522b48d268b4b68cb77686c82b4a4c9ae5e1daec9c8e",
+      "initial_frame_with_actors_sha256": "672a4034fa896ffdaa686b3a95adc1e638aa29a18064826bfc514745fffeb0d8",
       "md_projection": {
         "display_cram": [
           0,
@@ -6611,33 +6611,33 @@
         ]
       },
       "md_camera_step_dirty_tiles": [
-        179,
-        176,
         176,
         174,
-        178,
-        176,
-        177,
-        173,
-        175,
+        174,
         171,
-        174,
+        177,
         175,
+        175,
+        173,
         176,
+        174,
+        176,
+        175,
+        173,
         172,
-        176,
         177,
         176,
+        176,
         172,
-        168,
-        159,
-        151,
-        140,
-        132,
-        125
+        166,
+        157,
+        149,
+        137,
+        129,
+        121
       ],
-      "md_camera_step_dirty_min": 125,
-      "md_camera_step_dirty_max": 179,
+      "md_camera_step_dirty_min": 121,
+      "md_camera_step_dirty_max": 177,
       "md_camera_step_background_dirty_masks": [
         "0000ffff870000ffff870000ffff870000ffff810000ffff870000ffff870000ffbf830000ffff870000ffff830000fb5f82000000008000000000800000000080000000008000000000800000000080000000008000000000800000000080",
         "0080ffff830080ffff830000ffff810080ffff810080ffff830080ffff830080ffdf810080ffff830080ffef800080fd2f81000000008000000000800000000080000000008000000000800000000080000000008000000000800000000080",
@@ -7073,7 +7073,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "ffb363944e38631c576c151ef467d1b80fa4a6e5402812bd9a9f7bb410158a6c",
-      "initial_frame_with_actors_sha256": "3aa642df8e7c5f343e2388cf164a866a090722f50b8ad7363a99bff01d0cd7a6",
+      "initial_frame_with_actors_sha256": "d121cade17792d3c58371b7a0a1652c4bf4b1a4b2a46cc1297cf3a0bf4f2dfe7",
       "md_projection": {
         "display_cram": [
           0,
@@ -7662,33 +7662,33 @@
         ]
       },
       "md_camera_step_dirty_tiles": [
-        127,
+        123,
         129,
-        132,
-        131,
-        132,
-        131,
-        132,
-        132,
-        127,
         130,
-        135,
-        133,
-        129,
-        133,
-        133,
-        132,
-        133,
+        126,
         134,
+        128,
+        128,
         132,
-        131,
-        131,
+        126,
         130,
-        129,
-        126
+        133,
+        130,
+        126,
+        131,
+        132,
+        130,
+        133,
+        132,
+        132,
+        128,
+        127,
+        124,
+        127,
+        127
       ],
-      "md_camera_step_dirty_min": 126,
-      "md_camera_step_dirty_max": 135,
+      "md_camera_step_dirty_min": 123,
+      "md_camera_step_dirty_max": 134,
       "md_camera_step_background_dirty_masks": [
         "000080fbf70000c0ffff0000c0ffff000080ffff000000f5ff000000ffff000000ffff000000ffff00000000800000000080000000008000000000800000000080000000008000000000800000000080000000008000000000800000000080",
         "0000c0fdbb0000e0ffff0000e0ffff0000c0ffbf0000c0fbbf0000c0ffbf000080ffbf000080fbbf00000000800000000080000000008000000000800000000080000000008000000000800000000080000000008000000000800000000080",
@@ -8096,7 +8096,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "a10d3377cb872390aa62dc6468e18b2f1260497101a070fce530ce6d87245b5a",
-      "initial_frame_with_actors_sha256": "a10d3377cb872390aa62dc6468e18b2f1260497101a070fce530ce6d87245b5a",
+      "initial_frame_with_actors_sha256": "31cc219ab35ef059f3a18f693c0ecf68c167dd85a634804a13d9b81f86e1d60c",
       "md_projection": {
         "display_cram": [
           0,
@@ -9482,7 +9482,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "606ebdf4bc1a547b741024e52aa8949d1f7a5bb4894f48a920c8a0c80cd15a51",
-      "initial_frame_with_actors_sha256": "606ebdf4bc1a547b741024e52aa8949d1f7a5bb4894f48a920c8a0c80cd15a51",
+      "initial_frame_with_actors_sha256": "dffa53ce685a2ee09447042bcb2e11eee9d89d093d56cc90230fd918270c27cc",
       "md_projection": {
         "display_cram": [
           0,
@@ -10351,7 +10351,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "c95f21c5ae23964192c3ac46b13ed1947c27c85010734ca32b3a53215fc94f12",
-      "initial_frame_with_actors_sha256": "c95f21c5ae23964192c3ac46b13ed1947c27c85010734ca32b3a53215fc94f12",
+      "initial_frame_with_actors_sha256": "75c641b4642d52673615002fb773f3856cf37c6bad148dd8cebfdacb46edd536",
       "md_projection": {
         "display_cram": [
           0,
@@ -11674,7 +11674,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "a76e5538f5c2b1db27cfa621b5d84f8e0c2e7a884c46029e573bbba4b167178b",
-      "initial_frame_with_actors_sha256": "a76e5538f5c2b1db27cfa621b5d84f8e0c2e7a884c46029e573bbba4b167178b",
+      "initial_frame_with_actors_sha256": "c914f3c667890c24d7ad1d88c1cc267db18fcac44ceb2f7287166ef5faab2cd4",
       "md_projection": {
         "display_cram": [
           0,
@@ -12266,11 +12266,11 @@
         619,
         619,
         620,
-        619,
         620,
         620,
         621,
         621,
+        622,
         622,
         622,
         622,
@@ -12954,7 +12954,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "5fd75ed882adebedea8f4192663fdb5eef5d1fb904e39b5e40c15cb62df0e0c4",
-      "initial_frame_with_actors_sha256": "5fd75ed882adebedea8f4192663fdb5eef5d1fb904e39b5e40c15cb62df0e0c4",
+      "initial_frame_with_actors_sha256": "18af1644950c907366e19c9a3645e51e9fadfd8a6467d7508030b12804d0742c",
       "md_projection": {
         "display_cram": [
           0,
@@ -13543,33 +13543,33 @@
         ]
       },
       "md_camera_step_dirty_tiles": [
-        694,
-        693,
+        692,
         695,
+        693,
+        692,
         690,
-        692,
-        692,
         694,
+        692,
+        695,
         693,
-        695,
-        694,
         696,
         694,
         696,
-        694,
-        697,
         694,
         696,
         695,
-        699,
         696,
+        694,
+        697,
+        697,
+        697,
+        695,
         697,
         696,
-        698,
-        696
+        697
       ],
       "md_camera_step_dirty_min": 690,
-      "md_camera_step_dirty_max": 699,
+      "md_camera_step_dirty_max": 697,
       "md_camera_step_background_dirty_masks": [
         "fffffffeffffffffffffffffffffff0080e31e80f0066f00ffffff7f3cfdffffffffffffffffffffffffffffffffffffffdfffff7ffffffff77ffebffff77ffebfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
         "ffffffffffffffffffffffffffffff0080f11f80f8063580ffffff3fbcffffffffffffffffffffffffffffffbfffffffffffffffbffffffffb3ffe9fffff3ffe9fffff7fffffffffffffffffffffffffffffffffffffffffffffffffffffff",
@@ -14797,7 +14797,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "7f133d37356589e1f621650df6d1f0ebacdaf6d7a58a706bbca37a763ac7c53e",
-      "initial_frame_with_actors_sha256": "7f133d37356589e1f621650df6d1f0ebacdaf6d7a58a706bbca37a763ac7c53e",
+      "initial_frame_with_actors_sha256": "e82a8fd5e8dc7c49d8265ff42dc459af93ca033a37ffde9c3c523a87944a80b4",
       "md_projection": {
         "display_cram": [
           0,
@@ -16781,7 +16781,7 @@
         "y": 16
       },
       "initial_base_frame_sha256": "b5d079ed3119dda748830ab6af49cda7146ec6234e596fa7c7abed581e6ac941",
-      "initial_frame_with_actors_sha256": "b5d079ed3119dda748830ab6af49cda7146ec6234e596fa7c7abed581e6ac941",
+      "initial_frame_with_actors_sha256": "92c6379b6ec94fa643254ab8dd2aa6636dbdcf84af079b2cdb56943a773a7e86",
       "md_projection": {
         "display_cram": [
           0,
@@ -17370,33 +17370,33 @@
         ]
       },
       "md_camera_step_dirty_tiles": [
-        695,
         698,
-        695,
-        698,
-        695,
-        698,
-        695,
-        698,
-        696,
-        700,
         699,
-        703,
+        698,
+        699,
+        698,
+        699,
+        698,
+        699,
+        699,
+        701,
         702,
-        707,
-        706,
-        711,
+        704,
+        705,
+        708,
         709,
-        713,
-        711,
-        713,
-        711,
-        713,
-        711,
-        715
+        712,
+        712,
+        714,
+        714,
+        714,
+        714,
+        714,
+        714,
+        716
       ],
-      "md_camera_step_dirty_min": 695,
-      "md_camera_step_dirty_max": 715,
+      "md_camera_step_dirty_min": 698,
+      "md_camera_step_dirty_max": 716,
       "md_camera_step_background_dirty_masks": [
         "ffffffffffffffc3ffffffffffffffffffffffffffffffedfffffffffdfffffffefffbfffffffffbbf9f3ff0ff0f86ffc1ff07e67780ff0fff7780ffffffffffffffffff7bffffffffffffffffffffffffffffffffffffffffffffffffffff",
         "ffffffffffffffe3ffffffffffffffffffffffffffffffe6fffffffffeffffffffffffff7ffffbff9fcf3ff8ff0fc3ffe0ff07f377c0ff87ff7380ffffffffffffffff7fbfffffffffffffffffffffffffffffffffffffffffffffffffffff",
